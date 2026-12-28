@@ -5,7 +5,7 @@
 
 Forward model of the coseismic ionospheric disturbance (CID) of the
 28 March 2025 Mw 7.7 Myanmar (Mandalay) earthquake, and the code that produces
-every figure of the accompanying paper:
+every figure and the statistics of the accompanying paper:
 
 > Guerra, M., Cesaroni, C., Astafyeva, E., Ouar, I. D., & Spogli, L. *The 2025
 > Mw 7.7 Myanmar Earthquake: Finite Fault Versus Point Source in Modeling
@@ -26,6 +26,7 @@ src/cidmodel/     the model, as an installable Python package
 pipeline/         the build steps, run in order (01 ... 05; 06 for the weighting tests)
 plots/            one script per figure
 make_figures.py   regenerates every paper and SI figure
+analysis/         the statistics and sensitivity tests of the paper and SI
 tools/repick/     the interactive picker and the blind re-pick package (SI Text S9)
 data/inputs/      inputs: small ones tracked here, the rest from Zenodo
 data/cubes/       model cubes, from Zenodo (or rebuilt by pipeline/)
@@ -70,6 +71,7 @@ place each as below; the small inputs are already in this repository.
 | `dne_centroid.npz` + `dne_centroid.npy` | `data/cubes/` | 3.2 GB | Zenodo (v1.1), or pipeline step 4 |
 | `stec_basis.parquet` + `stec_basis_sources.npz` | `data/cubes/` | 27 MB | Zenodo (v1.1), or pipeline step 6 |
 | `repick_pica_picks.csv`, `repick_pica_key.csv` | `data/inputs/` | 7 kB | this repository |
+| `arc_screening.csv`, `hwm14_domain_points.csv` | `data/inputs/` | 102 kB | this repository |
 
 Each dNe cube is a pair: the `.npy` holds the frames (float32, read as a memory
 map) and the small `.npz` beside it holds the axes, the frame times and the
@@ -111,6 +113,40 @@ python make_figures.py 5 7 S1     # selected figures
 
 Only Figure 5 does any modelling (it recomputes the neutral velocity field from
 the ray cube); the others read the tables and cubes.
+
+## Reproducing the statistics
+
+With the data in place (steps 1-6 need not be rerun):
+
+| Script | Numbers |
+|---|---|
+| `analysis/timing.py` | arc samples, Tables S3-S5, cluster offset with its intervals and robustness (Text S8), ranking with the blind re-picks |
+| `analysis/weights.py` | Table S2: uniform, slip and random-polarity weights, on each source's own arcs and on the common arcs; onset metric |
+| `analysis/secondary.py` | Rayleigh-wave window and Mw 6.7 aftershock screen (Text S8) |
+| `analysis/sensitivity.py` | fit of b, tail of the ray-tube amplitude, 1 s against 30 s sampling, atmosphere across the domain, peak neutral velocity |
+| `analysis/screening.py` | arcs available, picked and flagged, ranking with the flagged arcs (Text S9), signal-to-noise ratios of the Figure 7 arcs |
+| `analysis/variants.py` | tests that rebuild the model: b +-20% and refitted, amplitude caps, no perturbation below 150 km, 124 unmerged sources |
+| `tools/repick/compare.py` | blind re-pick against the original picks (Text S9) |
+
+Each takes seconds and prints its results, except `variants.py --build all`,
+which rebuilds 15 cubes (5-15 min each; one at a time on disk). The bootstraps and
+the random polarities use fixed seeds.
+
+`arc_screening.csv` has one row per satellite-receiver arc with dual-frequency
+phase and at least 15 min above 20 deg elevation in the 45 min after the origin
+time. It was computed from the raw GNSS data, so the screening can be checked
+from this table on, not from the raw data. Columns: `status` (`picked`;
+`rejected`, reviewed and flagged unusable during picking, without a recorded
+reason; `not annotated`, no pick and no flag); `az_deg`, `dist_km` of the pierce
+point from the epicentre at the expected onset `t_expected_s`; `signal_tecu`,
+peak-to-peak dTEC from 200 s before to 520 s after it; `noise_tecu`, standard
+deviation of dTEC outside -300 to +700 s; `snr`, their ratio; `snr_early`, the
+same with the window 15 min earlier; `t_crest_auto`, the maximum of dTEC in the
+window (picked and flagged arcs only); `t_*`, `ptp_*`, time of the maximum and
+peak-to-peak of the synthetic of each source model. Times are in s after the origin.
+
+Not covered by these scripts: the verification of the ray equations against
+infraGA (Text S3) and of the fan-axis correction (Text S5).
 
 ## Rebuilding the model
 
@@ -154,6 +190,12 @@ with the originals. With the defaults they rebuild and compare the paper's
 |---|---|---|
 | v1.0.1 | Zenodo data version 1.0 | original submission |
 | v1.1.0 | Zenodo data version 1.1 | revised manuscript (revision 1) |
+| v1.2.0 | Zenodo data version 1.1 (unchanged) | revised manuscript (revision 2) |
+
+**v1.2.0** (revision 2). Model, pipeline and figures are unchanged. Adds
+`analysis/`, the scripts behind the statistics and sensitivity tests of the
+paper and SI, with the two small tables they need (`arc_screening.csv`,
+`hwm14_domain_points.csv`).
 
 **v1.1.0** (revision 1). The model physics is unchanged; what changed:
 
